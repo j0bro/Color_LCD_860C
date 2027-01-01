@@ -8,6 +8,8 @@ Updated manuals: https://github.com/emmebrusa/TSDZ2-Smart-EBike-860C/blob/master
 
 Source code TSDZ2: https://github.com/emmebrusa/TSDZ2-Smart-EBike-860C
 
+UI simulator (run the 860C display UI on a computer or in a browser, without flashing): see [simulator/README.md](simulator/README.md)
+
 **IMPORTANT NOTES**
 * Installing this firmware will void your warranty of the TSDZ2 mid drive and 860C.
 * We are not responsible for any personal injuries or accidents caused by use of this firmware.

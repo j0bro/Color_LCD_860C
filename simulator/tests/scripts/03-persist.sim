@@ -1,0 +1,6 @@
+# Second power-on with the flash image of 02-ride.sim: settings and odometer kept.
+wait 3000
+expect motor READY
+expect ui.assist_level 1
+expect ui.odometer_x10 >= 5
+screenshot second-boot.png

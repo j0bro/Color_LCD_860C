@@ -1,0 +1,6 @@
+# Wrong motor firmware version: the boot screen shows the firmware error.
+motor-version 0.20.1
+wait 3000
+expect screen boot
+expect motor ERROR_FIRMWARE_VERSION
+screenshot wrong-version.png

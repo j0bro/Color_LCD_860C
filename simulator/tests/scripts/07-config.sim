@@ -1,0 +1,30 @@
+# Configuration menu: hold UP + DOWN, then ON/OFF. The UP long click
+# (buttons.c) sees ON/OFF and DOWN held and sends ONOFFUPDOWN_LONG_CLICK.
+# ON/OFF must go down later, or its own long click (power off) comes first.
+wait 3000
+hold up
+hold down
+wait 300
+hold onoff
+wait 1700
+release onoff
+release up
+release down
+wait 500
+expect powered 1
+expect screen config
+screenshot config.png
+# Battery submenu
+press down
+wait 300
+press down
+wait 300
+press m
+wait 500
+screenshot config-battery.png
+# back to the menu, then leave the configuration screen
+press onoff
+wait 500
+press onoff
+wait 800
+expect screen main2

@@ -1,0 +1,11 @@
+# First boot: boot screen, motor handshake, main screen.
+# The firmware shows screens[1] (main2) after the boot screen on a new display
+# (eeprom.c default showNextScreenIndex = 0, then showNextScreen() adds 1).
+wait 500
+expect powered 1
+expect screen boot
+screenshot boot.png
+wait 2500
+expect motor READY
+expect screen main2
+screenshot main.png

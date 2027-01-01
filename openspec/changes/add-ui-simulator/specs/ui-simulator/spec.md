@@ -25,7 +25,7 @@ The simulator SHALL compile the 860C UI sources from `firmware/common/src` (all 
 The simulator SHALL compile the firmware sources with unsigned plain `char` and with enums sized to their smallest integer type, as the ARM GCC build does, so structure layouts and the EEPROM image match the display. Differences in `long` and pointer size SHALL be documented.
 
 #### Scenario: EEPROM structure size
-- **WHEN** `sizeof(eeprom_data_t)` is evaluated in the simulator and in the ARM build
+- **WHEN** `sizeof(eeprom_data_t)` is evaluated in the simulator and in the ARM build (`make -C simulator layout-check` with an ARM GCC that has newlib headers)
 - **THEN** both values are equal
 
 #### Scenario: Integer model per build
@@ -97,7 +97,7 @@ The simulator SHALL emulate the two 2 KB flash pages used for the EEPROM with fl
 
 #### Scenario: First boot
 - **WHEN** the persistent storage is empty or erased
-- **THEN** the flash image is all 0xFFFF and the firmware writes its default configuration as on a new display
+- **THEN** the flash image is all 0xFFFF and the firmware starts with its default configuration as a new display does, and stores it at its next EEPROM write
 
 #### Scenario: Persistence
 - **WHEN** the firmware writes the EEPROM (for example at power-off)
@@ -125,7 +125,7 @@ When the firmware cuts its power latch, the simulator SHALL stop running firmwar
 
 #### Scenario: Power on again
 - **WHEN** ON/OFF is pressed while powered off in the native or web build
-- **THEN** the simulator restarts the program (native: the process re-executes itself with the same arguments; web: the page reloads), so all firmware variables start from their initial values
+- **THEN** the simulator restarts the program (native: the process re-executes itself with the same `--flash` and `--scale` options, without the one-time options `--fresh`, `--rtc`, `-c` and script files; web: the page reloads without its `c` start commands), so all firmware variables start from their initial values
 
 #### Scenario: Headless power-off
 - **WHEN** the firmware powers off during a headless script
@@ -185,7 +185,7 @@ The simulator SHALL let the user inject the motor error bits E02 to E08, the und
 - **THEN** the display shows its "TSDZ2 firmware error" boot message
 
 ### Requirement: Command interface
-The simulator SHALL accept one line-based command language in all front ends: headless scripts, native standard input and the web page controls. A `wait` command SHALL pause the command queue for virtual time. Unknown commands and bad arguments SHALL be reported and SHALL NOT change the state.
+The simulator SHALL accept one line-based command language in all front ends: headless scripts, native standard input, the web page controls and the web page URL parameter `c` (commands queued at start). A `wait` command SHALL pause the command queue for virtual time. Unknown commands and bad arguments SHALL be reported and SHALL NOT change the state.
 
 #### Scenario: Command set
 - **WHEN** `help` runs
@@ -198,6 +198,17 @@ The simulator SHALL accept one line-based command language in all front ends: he
 #### Scenario: Bad command in a headless script
 - **WHEN** a headless script contains an unknown command
 - **THEN** the simulator prints the line number and the error and exits with a non-zero status
+
+### Requirement: Cortex-M3 integer division
+The native and web builds SHALL give firmware integer division the Cortex-M3 result on every host: a zero divisor gives quotient 0 and a remainder equal to the dividend, and `INT_MIN / -1` gives `INT_MIN`, so firmware code that divides by zero continues as on the display instead of stopping with SIGFPE (x86) or a WebAssembly trap. The build SHALL fail if a firmware division cannot be converted. The sanitizer build SHALL keep the plain division so UBSan reports it.
+
+#### Scenario: Idle main screen on x86 and in the browser
+- **WHEN** the display shows the main screen with zero battery and pedal power, which divides by zero in `mainscreen.c`
+- **THEN** the simulator continues on an x86_64 host and in the browser, and the firmware gets the value 0
+
+#### Scenario: Sanitizer build
+- **WHEN** `make -C simulator test-asan` runs
+- **THEN** the smoke test runs with AddressSanitizer and UBSan, continues after a finding, and prints each firmware finding once
 
 ### Requirement: Screenshots
 The simulator SHALL write the frame buffer as a 320x480 8-bit RGB PNG file on request, converting RGB565 by bit replication, without backlight dimming.
@@ -214,7 +225,7 @@ The simulator SHALL write the frame buffer as a 320x480 8-bit RGB PNG file on re
 The simulator SHALL build from one set of platform sources into a native desktop program, a WebAssembly page and a headless command-line program; the native and web builds SHALL share one SDL2 front end. The native build SHALL have an AddressSanitizer/UBSan variant.
 
 #### Scenario: Build commands
-- **WHEN** `make -C simulator native`, `headless`, `asan` or `web` runs with the required tools installed
+- **WHEN** `make -C simulator native`, `headless`, `asan` or `web` runs with the required tools installed (clang, make and python3; SDL2 for the desktop programs; Emscripten for the web page)
 - **THEN** it produces `simulator/build/native/sim860c`, `simulator/build/native/sim860c-headless`, `simulator/build/asan/sim860c-headless` and `simulator/build/asan/sim860c`, or `simulator/build/web/index.html` with its `.js` and `.wasm` files
 
 #### Scenario: Smoke test

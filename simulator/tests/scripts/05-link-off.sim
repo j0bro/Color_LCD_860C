@@ -1,0 +1,5 @@
+# No UART link at boot: the display stays on the boot screen and times out.
+link off
+wait 52000
+expect screen boot
+screenshot link-off.png

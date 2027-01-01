@@ -1,0 +1,11 @@
+# Power on with ON/OFF held, as a rider does: the firmware stays on the boot
+# screen until the button is released and shows the motor firmware version.
+hold onoff
+wait 2500
+expect powered 1
+expect motor READY
+expect screen boot
+screenshot boot-held.png
+release onoff
+wait 500
+expect screen main2

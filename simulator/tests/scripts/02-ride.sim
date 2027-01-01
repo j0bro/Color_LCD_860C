@@ -1,0 +1,44 @@
+# Buttons, motor inputs and an injected error, then power-off by long ON/OFF.
+wait 3000
+press up 100
+wait 300
+expect ui.assist_level 1
+press up 100
+wait 300
+expect ui.assist_level 2
+press down 100
+wait 300
+expect ui.assist_level 1
+speed 36
+cadence 70
+torque 100
+voltage 48.5
+current 6
+wait 60000
+expect ui.wheel_speed_x10 360
+expect ui.battery_voltage_x10 >= 480
+expect ui.battery_voltage_x10 <= 490
+expect ui.pedal_cadence 70
+expect ui.odometer_x10 >= 5
+screenshot ride.png
+error e05
+wait 1000
+expect ui.error_states 16
+wait 300
+screenshot error-e05.png
+error undervoltage
+wait 1000
+expect ui.error_states 32
+error none
+wait 1000
+expect ui.error_states 0
+speed 0
+cadence 0
+torque 0
+current 0
+wait 1000
+press onoff 2500
+wait 500
+expect powered 0
+expect screen off
+screenshot off.png

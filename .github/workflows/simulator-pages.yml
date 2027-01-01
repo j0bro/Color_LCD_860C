@@ -1,0 +1,78 @@
+# Builds and tests the 860C UI simulator and publishes its WebAssembly build
+# on GitHub Pages. Publishing needs Settings > Pages > Build and deployment >
+# Source = "GitHub Actions"; this workflow does not change repository settings.
+name: Simulator
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - "simulator/**"
+      - "firmware/common/**"
+      - "firmware/860C_850C/src/**"
+      - ".github/workflows/simulator-pages.yml"
+  pull_request:
+    paths:
+      - "simulator/**"
+      - "firmware/common/**"
+      - "firmware/860C_850C/src/**"
+      - ".github/workflows/simulator-pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  EMSDK_VERSION: "7.0.5"
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build and test the headless simulator
+        run: make -C simulator test
+
+      - name: Cache Emscripten SDK
+        id: emsdk-cache
+        uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/emsdk
+          key: emsdk-${{ env.EMSDK_VERSION }}-${{ runner.os }}-${{ runner.arch }}
+
+      - name: Install Emscripten ${{ env.EMSDK_VERSION }}
+        if: steps.emsdk-cache.outputs.cache-hit != 'true'
+        run: |
+          git clone --depth 1 --branch "$EMSDK_VERSION" https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
+          "$RUNNER_TEMP/emsdk/emsdk" install "$EMSDK_VERSION"
+          "$RUNNER_TEMP/emsdk/emsdk" activate "$EMSDK_VERSION"
+
+      - name: Build the web simulator
+        run: |
+          source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
+          make -C simulator web
+
+      - name: Upload the Pages artifact
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: simulator/build/web
+
+  deploy:
+    needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5

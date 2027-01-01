@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>860C display simulator</title>
+<link rel="icon" href="data:,">
+<style>
+  :root { color-scheme: dark; --bg: #111; --panel: #1c1c1c; --line: #333; --text: #e6e6e6; --dim: #9a9a9a; --accent: #1f7ae0; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header { padding: 12px 20px; border-bottom: 1px solid var(--line); }
+  header h1 { margin: 0; font-size: 18px; }
+  header p { margin: 4px 0 0; color: var(--dim); }
+  main { display: flex; flex-wrap: wrap; gap: 20px; padding: 20px; align-items: flex-start; }
+  #screen { flex: 0 0 auto; }
+  canvas { display: block; width: min(720px, 94vw); aspect-ratio: 480 / 480; image-rendering: pixelated; background: #000; outline: none; border: 2px solid var(--line); border-radius: 6px; }
+  canvas:focus-visible { border-color: var(--accent); }
+  #loading { color: var(--dim); margin-top: 8px; }
+  #controls { flex: 1 1 320px; max-width: 460px; display: grid; gap: 14px; }
+  fieldset { border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px 12px; background: var(--panel); margin: 0; }
+  legend { padding: 0 6px; color: var(--dim); }
+  .row { display: grid; grid-template-columns: 120px 1fr 64px; gap: 8px; align-items: center; margin: 6px 0; }
+  .row output { text-align: right; font-variant-numeric: tabular-nums; }
+  .inline { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  button, select, input[type=text] { font: inherit; color: var(--text); background: #2a2a2a; border: 1px solid #444; border-radius: 4px; padding: 5px 10px; }
+  button:hover { border-color: var(--accent); }
+  button.danger { border-color: #7a2b2b; }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  #cmd { width: 100%; font-family: ui-monospace, Menlo, monospace; }
+  #cmd-error { color: #ff7b72; min-height: 1.4em; margin: 4px 0 0; }
+  #status { font-family: ui-monospace, Menlo, monospace; font-size: 12px; white-space: pre-wrap; margin: 0; color: var(--dim); }
+  #log { font-family: ui-monospace, Menlo, monospace; font-size: 12px; white-space: pre-wrap; margin: 0; max-height: 160px; overflow: auto; color: var(--dim); }
+  kbd { font: 12px ui-monospace, Menlo, monospace; border: 1px solid #555; border-radius: 3px; padding: 0 4px; }
+  ul.keys { margin: 0; padding-left: 18px; color: var(--dim); }
+</style>
+</head>
+<body>
+<header>
+  <h1>860C display simulator</h1>
+  <p>The real display firmware UI (screens, menus, buttons, EEPROM, motor protocol) running in WebAssembly with a simulated TSDZ2 motor. Not cycle-accurate.</p>
+</header>
+<main>
+  <section id="screen">
+    <canvas id="canvas" tabindex="0" aria-label="Display and buttons. Click, then use the keyboard." oncontextmenu="event.preventDefault()"></canvas>
+    <div id="loading">Loading…</div>
+  </section>
+
+  <section id="controls">
+    <fieldset>
+      <legend>Buttons (click the display first)</legend>
+      <ul class="keys">
+        <li><kbd>Enter</kbd> or <kbd>O</kbd> ON/OFF, <kbd>↑</kbd> UP, <kbd>↓</kbd> DOWN, <kbd>M</kbd> or <kbd>Space</kbd> M; hold for a long press</li>
+        <li><kbd>W</kbd>/<kbd>S</kbd> speed, <kbd>D</kbd>/<kbd>A</kbd> cadence, <kbd>T</kbd>/<kbd>G</kbd> torque, <kbd>B</kbd> brake, <kbd>E</kbd> next error, <kbd>K</kbd> link, <kbd>L</kbd> light, <kbd>F</kbd> time scale, <kbd>P</kbd> screenshot</li>
+      </ul>
+    </fieldset>
+
+    <fieldset>
+      <legend>Motor</legend>
+      <div class="row"><label for="speed">Speed km/h</label><input id="speed" type="range" min="0" max="80" step="0.5" value="0" data-cmd="speed"><output for="speed"></output></div>
+      <div class="row"><label for="cadence">Cadence rpm</label><input id="cadence" type="range" min="0" max="150" step="1" value="0" data-cmd="cadence"><output for="cadence"></output></div>
+      <div class="row"><label for="torque">Torque ADC</label><input id="torque" type="range" min="0" max="400" step="5" value="0" data-cmd="torque"><output for="torque"></output></div>
+      <div class="row"><label for="voltage">Battery V</label><input id="voltage" type="range" min="36" max="60" step="0.1" value="52" data-cmd="voltage"><output for="voltage"></output></div>
+      <div class="row"><label for="current">Battery A</label><input id="current" type="range" min="0" max="25" step="0.2" value="0" data-cmd="current"><output for="current"></output></div>
+      <div class="row"><label for="temperature">Motor °C</label><input id="temperature" type="range" min="0" max="130" step="1" value="25" data-cmd="temperature"><output for="temperature"></output></div>
+      <div class="row"><label for="throttle">Throttle</label><input id="throttle" type="range" min="0" max="255" step="1" value="0" data-cmd="throttle"><output for="throttle"></output></div>
+      <div class="inline">
+        <label><input id="brake" type="checkbox"> Brake</label>
+        <label><input id="link" type="checkbox" checked> UART link</label>
+        <button id="motor-restart" type="button">Restart motor</button>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Faults, light and time</legend>
+      <div class="inline">
+        <label for="error">Error</label>
+        <select id="error">
+          <option value="none">none</option>
+          <option value="e02">E02 torque sensor</option>
+          <option value="e03">E03 cadence sensor</option>
+          <option value="e04">E04 motor blocked</option>
+          <option value="e05">E05 throttle</option>
+          <option value="e06">E06 fatal</option>
+          <option value="e07">E07 overcurrent</option>
+          <option value="e08">E08 speed sensor</option>
+          <option value="undervoltage">undervoltage (e: 9)</option>
+        </select>
+        <label for="light">Light</label>
+        <select id="light"><option value="bright">bright</option><option value="dark">dark</option></select>
+        <label for="timescale">Speed</label>
+        <select id="timescale"><option>1</option><option>10</option><option>60</option><option>100</option></select>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Actions</legend>
+      <div class="inline">
+        <button id="screenshot" type="button">Screenshot (PNG)</button>
+        <button id="reset" type="button" class="danger">Reset to first boot</button>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Command</legend>
+      <input id="cmd" type="text" placeholder="e.g. press up 200; wait 500; speed 25 — Enter runs, 'help' lists commands" aria-describedby="cmd-error" autocomplete="off" spellcheck="false">
+      <p id="cmd-error" role="status"></p>
+      <pre id="log" aria-live="polite"></pre>
+    </fieldset>
+
+    <fieldset>
+      <legend>Status</legend>
+      <pre id="status"></pre>
+    </fieldset>
+  </section>
+</main>
+
+<script>
+  // Only Module is global: the Emscripten script defines many global functions (run, callMain, ...).
+  var Module = (() => {
+    const $ = (id) => document.getElementById(id);
+    const logEl = $('log');
+    const log = (text) => {
+      logEl.textContent += text + '\n';
+      const lines = logEl.textContent.split('\n');
+      if (lines.length > 200) logEl.textContent = lines.slice(-200).join('\n');
+      logEl.scrollTop = logEl.scrollHeight;
+    };
+
+    const simCommand = (cmd) => {
+      if (!window.simReady) return false;
+      const rc = Module.ccall('sim_command', 'number', ['string'], [cmd]);
+      $('cmd-error').textContent = rc === 0 ? '' : Module.ccall('sim_last_error', 'string', [], []);
+      return rc === 0;
+    };
+
+    const updateStatus = () => {
+      const s = JSON.parse(Module.ccall('sim_status_json', 'string', [], []));
+      $('status').textContent =
+        `power ${s.powered ? 'on' : 'off'}   time ${(s.t / 1000).toFixed(1)} s   x${s.timescale}\n` +
+        `motor ${s.motor}   screen ${s.screen}   backlight ${s.backlight / 10}%\n` +
+        `display: assist ${s.ui_assist}   ${(s.ui_speed_x10 / 10).toFixed(1)} km/h   ${(s.ui_voltage_x10 / 10).toFixed(1)} V   ` +
+        `odometer ${(s.ui_odometer_x10 / 10).toFixed(1)} km   error bits ${s.ui_error_states}`;
+    };
+
+    for (const input of document.querySelectorAll('input[type=range]')) {
+      const out = document.querySelector(`output[for=${input.id}]`);
+      const show = () => { out.textContent = input.value; };
+      show();
+      input.addEventListener('input', () => { show(); simCommand(`${input.dataset.cmd} ${input.value}`); });
+    }
+    $('brake').addEventListener('change', (e) => simCommand(`brake ${e.target.checked ? 'on' : 'off'}`));
+    $('link').addEventListener('change', (e) => simCommand(`link ${e.target.checked ? 'on' : 'off'}`));
+    $('motor-restart').addEventListener('click', () => simCommand('motor-restart'));
+    $('error').addEventListener('change', (e) => simCommand(`error ${e.target.value}`));
+    $('light').addEventListener('change', (e) => simCommand(`light ${e.target.value}`));
+    $('timescale').addEventListener('change', (e) => simCommand(`timescale ${e.target.value}`));
+    $('screenshot').addEventListener('click', () => simCommand(`screenshot sim860c-${Date.now()}.png`));
+    $('reset').addEventListener('click', () => {
+      if (confirm('Erase the stored settings and odometer and start as a new display?')) simCommand('eeprom-reset');
+    });
+    $('cmd').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && e.target.value.trim()) {
+        log('> ' + e.target.value);
+        if (simCommand(e.target.value)) e.target.value = '';
+      }
+    });
+    $('canvas').addEventListener('mousedown', () => $('canvas').focus());
+    window.simCommand = simCommand;
+
+    // ?c=<commands> queues commands at start, like -c in the native build
+    const params = new URLSearchParams(location.search);
+    return {
+      arguments: params.has('c') ? ['-c', params.get('c')] : [],
+      canvas: $('canvas'),
+      print: (t) => { console.log(t); log(t); },
+      printErr: (t) => { console.warn(t); log(t); },
+      onRuntimeInitialized: () => {
+        window.simReady = true;
+        $('loading').textContent = '';
+        $('canvas').focus();
+        setInterval(updateStatus, 250);
+      },
+    };
+  })();
+</script>
+{{{ SCRIPT }}}
+</body>
+</html>

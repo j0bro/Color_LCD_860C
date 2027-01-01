@@ -1,0 +1,4 @@
+build/
+sim860c-flash.bin
+sim860c-flash.bin.tmp
+sim860c-*.png
