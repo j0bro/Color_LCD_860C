@@ -1,0 +1,41 @@
+schema: spec-driven
+githubCopilot:
+  cloudAgent: false
+
+# Project context
+context: |
+  Fork of emmebrusa/Color_LCD_860C: display firmware (STM32F103, ugui) for the
+  860C, 850C and SW102 displays of the TSDZ2 Open Source Firmware ebike motor.
+  The 860C build (-DDISPLAY_860C, plus _V12/_V13 hardware variants) is the
+  primary target; the UI lives in firmware/common and firmware/860C_850C.
+  The motor controller is a separate STM8 firmware in the sibling fork
+  j0bro/TSDZ2-Smart-EBike-860C. Both forks implement the same display<->motor
+  UART protocol, so protocol changes must be made in both forks and the
+  `display-motor-uart-protocol` capability must stay byte-for-byte comparable.
+  Baseline specs in openspec/specs describe as-built behavior (not intent);
+  statements that could not be verified from code are tagged [UNVERIFIED].
+  Write all OpenSpec artifacts in English.
+  Keep each requirement body under 500 characters (OpenSpec validator limit);
+  put tables and detailed reference data inside scenarios.
+
+# Per-artifact rules (optional)
+# Add custom rules for specific artifacts.
+# Example:
+#   rules:
+#     proposal:
+#       - Keep proposals under 500 words
+#       - Always state what is out of scope
+#     tasks:
+#       - Break tasks into chunks of max 2 hours
+
+# Per-operation guidance (optional)
+# Add advisory guidance for how apply and archive work should be conducted.
+# This is separate from artifact rules above.
+# Example:
+#   operations:
+#     apply:
+#       guidance:
+#         - Keep test summaries concise
+#     archive:
+#       guidance:
+#         - Summarize the archive outcome before finishing
